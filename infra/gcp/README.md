@@ -36,6 +36,14 @@ infra/gcp/migrate.sh terraform-robotics us-west1
 
 ## Deploy
 
+Merges to `main` that touch `backend/`, `apps/web/`, `packages/` or `cloudbuild.yaml` deploy automatically through GitHub Actions (`.github/workflows/deploy.yml`, keyless via Workload Identity Federation). One-time setup, from Cloud Shell as a project owner:
+
+```bash
+infra/gcp/github-deploy-setup.sh terraform-robotics
+```
+
+To deploy by hand, run the workflow from the repo's Actions tab, or from Cloud Shell:
+
 ```bash
 gcloud builds submit --config infra/gcp/cloudbuild.yaml --substitutions=_REGION=us-west1,SHORT_SHA=$(git rev-parse --short HEAD)
 ```
