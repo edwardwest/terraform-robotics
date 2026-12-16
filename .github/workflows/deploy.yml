@@ -1,0 +1,48 @@
+name: Deploy
+
+# Builds and deploys the API, terrain worker and web app (infra/gcp/cloudbuild.yaml) on every merge to
+# main that touches them. Keyless: GitHub signs in to Google Cloud with Workload Identity Federation,
+# set up once with infra/gcp/github-deploy-setup.sh. Run it by hand from the Actions tab too.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "infra/gcp/cloudbuild.yaml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  PROJECT: terraform-robotics
+  REGION: us-west1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/131142126911/locations/global/workloadIdentityPools/github/providers/terraform-robotics
+          service_account: github-deploy@terraform-robotics.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and deploy
+        run: |
+          gcloud builds submit --project "$PROJECT" --config infra/gcp/cloudbuild.yaml \
+            --substitutions=_REGION=$REGION,SHORT_SHA=${GITHUB_SHA::7}
+          url=$(gcloud run services describe web --region "$REGION" --project "$PROJECT" --format 'value(status.url)')
+          echo "Deployed \`${GITHUB_SHA::7}\` to $url" >> "$GITHUB_STEP_SUMMARY"
